@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>EPP App UI</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:ital,wght@0,400;0,500;0,600;0,700;1,600&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="styles.css">
+
+    <script src="localforage.min.js"></script>
+    <script src="sql-wasm.js"></script>
+    <script src="db.js"></script>
+    <script src="fetch-interceptor.js"></script>
+    <link rel="manifest" href="manifest.json">
+</head>
+<body>
+    <div class="app-container">
+        <!-- Top App Bar -->
+        <header class="app-header">
+            <div class="header-left">
+                <i class="fa-solid fa-bars menu-icon"></i>
+                <div class="app-icon"><i class="fa-solid fa-calculator"></i></div>
+                <h1 class="page-title">Event</h1>
+            </div>
+            <div class="header-right">
+                <i class="fa-solid fa-magnifying-glass search-icon"></i>
+                <div class="sync-icon-wrapper">
+                    <i class="fa-solid fa-rotate-right sync-icon"></i>
+                    <span class="badge">66</span>
+                </div>
+            </div>
+        </header>
+
+        <!-- Main Content (List) -->
+        <main id="events-list" class="list-container">
+            <!-- Dynamic events will be loaded here -->
+        </main>
+
+        <!-- Floating Action Button -->
+        <button class="fab" onclick="window.location.href='event-form.html'">
+            <i class="fa-solid fa-plus"></i>
+        </button>
+
+        <!-- Bottom Navigation -->
+        <nav class="bottom-nav">
+            <a href="place.html" class="nav-item">
+                <i class="fa-solid fa-location-dot nav-icon"></i>
+                <span class="nav-label">Place</span>
+            </a>
+            <a href="index.html" class="nav-item active">
+                <i class="fa-regular fa-calendar-days nav-icon"></i>
+                <span class="nav-label">Event</span>
+            </a>
+            <a href="person.html" class="nav-item">
+                <i class="fa-solid fa-user-plus nav-icon"></i>
+                <span class="nav-label">Person</span>
+            </a>
+            <a href="doktrina.html" class="nav-item">
+                <i class="fa-solid fa-hands-praying nav-icon"></i>
+                <span class="nav-label">Doktrina</span>
+            </a>
+
+        </nav>
+    </div>
+    <script>
+        async function loadEvents() {
+            const container = document.getElementById('events-list');
+            try {
+                const response = await fetch('/api/events');
+                if (!response.ok) throw new Error('Network response was not ok');
+                const data = await response.json();
+                
+                container.innerHTML = '';
+                
+                if (data.data.length === 0) {
+                    container.innerHTML = '<div style="padding: 20px; text-align: center; color: var(--text-muted);">No events found. Add one!</div>';
+                    return;
+                }
+                
+                data.data.forEach(event => {
+                    const div = document.createElement('div');
+                    div.className = 'list-item';
+                    div.style = "cursor: pointer; transition: background 0.2s;";
+                    div.onmouseover = function() { this.style.backgroundColor='#2a2a2a' };
+                    div.onmouseout = function() { this.style.backgroundColor='transparent' };
+                    div.onclick = function() { window.location.href='event-details.html?id=' + event.sessionId };
+                    
+                    const titleStr = `${event.venue || event.place || 'Unknown Place'} - ${event.startTime || ''}`;
+                    const bgImage = event.startPhoto ? `style="background-image: url('${event.startPhoto}');"` : '';
+                    
+                    div.innerHTML = `
+                        <div class="item-image-wrapper">
+                            <div class="item-image placeholder-img" ${bgImage}></div>
+                        </div>
+                        <div class="item-content">
+                            <div class="item-title-row">
+                                <span class="item-title" style="white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 150px;">${titleStr}</span>
+                                <span class="item-tag" style="background-color: var(--primary-color);">${event.activities || 'N/A'}</span>
+                            </div>
+                            <div class="item-subtitle-row">
+                                <i class="fa-solid fa-chalkboard-user subtitle-icon"></i>
+                                <span class="item-subtitle" style="white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 150px;">${event.topic || 'No topic'}</span>
+                            </div>
+                        </div>
+                        <div class="item-actions">
+                            <i class="fa-regular fa-pen-to-square action-icon"></i>
+                            <i class="fa-regular fa-trash-can action-icon"></i>
+                        </div>
+                    `;
+                    container.appendChild(div);
+                });
+            } catch (error) {
+                console.error("Failed to load events", error);
+                container.innerHTML = '<div style="padding: 20px; text-align: center; color: red;">Failed to load data</div>';
+            }
+        }
+        
+        loadEvents();
+    </script>
+
+<script>
+  if ('serviceWorker' in navigator) {
+    window.addEventListener('load', () => {
+      navigator.serviceWorker.register('sw.js').then(registration => {
+        console.log('SW registered');
+      }).catch(registrationError => {
+        console.log('SW registration failed');
+      });
+    });
+  }
+</script>
+</body>
+</html>

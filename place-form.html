@@ -1,0 +1,309 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>EPP App UI - Add Place</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:ital,wght@0,400;0,500;0,600;0,700;1,600&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Leaflet CSS & JS -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin=""/>
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+    <link rel="stylesheet" href="styles.css">
+
+    <script src="localforage.min.js"></script>
+    <script src="sql-wasm.js"></script>
+    <script src="db.js"></script>
+    <script src="fetch-interceptor.js"></script>
+    <link rel="manifest" href="manifest.json">
+</head>
+<body>
+    <div class="app-container">
+        <!-- Top App Bar -->
+        <header class="app-header">
+            <div class="header-left">
+                <i class="fa-solid fa-arrow-left menu-icon" onclick="window.location.href='place.html'"></i>
+                <div class="app-icon"><i class="fa-solid fa-calculator"></i></div>
+                <h1 class="page-title">DakoByIdno Form</h1>
+            </div>
+        </header>
+
+        <!-- Main Content (Form) -->
+        <main class="form-container">
+            
+            <div class="form-group">
+                <label class="form-label">DakoID<span class="required">*</span></label>
+                <div class="form-input-container">
+                    <input type="text" id="dakoId" class="form-input" value="0b18c038">
+                </div>
+            </div>
+
+            <div class="form-group">
+                <label class="form-label"><span class="required">*</span>- Venue<span class="required">*</span></label>
+                <div class="form-input-container">
+                    <input type="text" id="venue" class="form-input">
+                </div>
+            </div>
+
+            <!-- Location Section -->
+            <div class="form-group">
+                <label class="form-label">Location (Lat, Long)</label>
+                <div class="form-input-container">
+                    <input type="text" id="latlong" class="form-input" placeholder="Latitude, Longitude" readonly style="padding-right: 40px;">
+                    <i class="fa-solid fa-location-crosshairs form-input-icon" id="getLocationBtn" style="cursor:pointer;" onclick="getLocation()"></i>
+                </div>
+                <div id="map" style="width: 100%; height: 200px; background-color: #333; margin-top: 8px; border-radius: 8px; z-index: 1;"></div>
+            </div>
+
+            <!-- Address Section -->
+            <div class="form-group">
+                <label class="form-label">Country</label>
+                <div class="form-input-container">
+                    <input type="text" id="country" class="form-input" value="PH">
+                </div>
+            </div>
+
+            <div class="form-group">
+                <label class="form-label">Province</label>
+                <div class="form-input-container">
+                    <input type="text" id="province" class="form-input" placeholder="Enter Province">
+                </div>
+            </div>
+
+            <div class="form-group">
+                <label class="form-label">City</label>
+                <div class="form-input-container">
+                    <input type="text" id="city" class="form-input" placeholder="Enter City">
+                </div>
+            </div>
+
+            <div class="form-group">
+                <label class="form-label">Barangay</label>
+                <div class="form-input-container">
+                    <input type="text" id="barangay" class="form-input" placeholder="Enter Barangay">
+                </div>
+            </div>
+
+            <div class="form-group">
+                <label class="form-label">Street / House No.</label>
+                <div class="form-input-container">
+                    <input type="text" id="street" class="form-input" placeholder="Enter Street / #">
+                </div>
+            </div>
+
+            <div class="form-group">
+                <label class="form-label">OutsidePhoto</label>
+                <label class="form-photo-box" for="outsidePhotoInput" id="outsidePhotoPreview" style="cursor:pointer; background-size: cover; background-position: center;">
+                    <i class="fa-solid fa-camera"></i>
+                </label>
+                <input type="file" id="outsidePhotoInput" accept="image/*" style="display:none;" onchange="handlePhotoUpload(event, 'outsidePhotoPreview')">
+            </div>
+
+            <div class="form-group">
+                <label class="form-label">InsideLook</label>
+                <label class="form-photo-box" for="insidePhotoInput" id="insidePhotoPreview" style="cursor:pointer; background-size: cover; background-position: center;">
+                    <i class="fa-solid fa-camera"></i>
+                </label>
+                <input type="file" id="insidePhotoInput" accept="image/*" style="display:none;" onchange="handlePhotoUpload(event, 'insidePhotoPreview')">
+            </div>
+
+            <div class="form-group">
+                <label class="form-label">$1</label>
+                <div class="form-number-input">
+                    <input type="text" id="numericValue" value="1">
+                    <div class="form-number-actions">
+                        <i class="fa-solid fa-minus"></i>
+                        <i class="fa-solid fa-plus"></i>
+                    </div>
+                </div>
+            </div>
+
+        </main>
+
+        <!-- Bottom Action Bar -->
+        <div class="bottom-action-bar">
+            <button class="action-btn cancel" onclick="window.location.href='place.html'">Cancel</button>
+            <button class="action-btn save" onclick="savePlace()">Save</button>
+        </div>
+    </div>
+    <script>
+        // Photo Upload Handling
+        let outsidePhotoBase64 = null;
+        let insidePhotoBase64 = null;
+
+        function handlePhotoUpload(event, previewId) {
+            const file = event.target.files[0];
+            if (file) {
+                const reader = new FileReader();
+                reader.onload = function(e) {
+                    const base64 = e.target.result;
+                    document.getElementById(previewId).style.backgroundImage = `url('${base64}')`;
+                    document.getElementById(previewId).innerHTML = ''; // remove camera icon
+                    if (previewId === 'outsidePhotoPreview') outsidePhotoBase64 = base64;
+                    if (previewId === 'insidePhotoPreview') insidePhotoBase64 = base64;
+                };
+                reader.readAsDataURL(file);
+            }
+        }
+
+        // Initialize Map
+        let map;
+        let marker;
+        let isEditing = false;
+        let editId = null;
+
+        document.addEventListener('DOMContentLoaded', async () => {
+            // Initialize map centered on Philippines
+            map = L.map('map').setView([12.8797, 121.7740], 5);
+            
+            L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                attribution: '© OpenStreetMap contributors'
+            }).addTo(map);
+
+            // Add click event to capture location manually
+            map.on('click', function(e) {
+                const lat = e.latlng.lat;
+                const lon = e.latlng.lng;
+                
+                // Update input field
+                document.getElementById('latlong').value = lat.toFixed(6) + ", " + lon.toFixed(6);
+                
+                // Update or create marker
+                if (marker) {
+                    marker.setLatLng(e.latlng);
+                } else {
+                    marker = L.marker(e.latlng).addTo(map);
+                }
+            });
+
+            const urlParams = new URLSearchParams(window.location.search);
+            const id = urlParams.get('id');
+            if (id) {
+                isEditing = true;
+                editId = id;
+                document.querySelector('.page-title').innerText = 'Edit Place';
+                try {
+                    const response = await fetch('/api/places/' + id);
+                    if (response.ok) {
+                        const result = await response.json();
+                        const p = result.data;
+                        document.getElementById('dakoId').value = p.dakoId || '';
+                        document.getElementById('venue').value = p.venue || '';
+                        if (p.lat && p.lon) {
+                            document.getElementById('latlong').value = `${p.lat}, ${p.lon}`;
+                            const newLatLng = new L.LatLng(p.lat, p.lon);
+                            map.setView(newLatLng, 15);
+                            if (marker) marker.setLatLng(newLatLng);
+                            else marker = L.marker(newLatLng).addTo(map);
+                        }
+                        document.getElementById('country').value = p.country || '';
+                        document.getElementById('province').value = p.province || '';
+                        document.getElementById('city').value = p.city || '';
+                        document.getElementById('barangay').value = p.barangay || '';
+                        document.getElementById('street').value = p.street || '';
+                        document.getElementById('numericValue').value = p.numericValue || '0';
+                        
+                        if (p.outsidePhoto) {
+                            outsidePhotoBase64 = p.outsidePhoto;
+                            document.getElementById('outsidePhotoPreview').style.backgroundImage = `url('${p.outsidePhoto}')`;
+                            document.getElementById('outsidePhotoPreview').innerHTML = '';
+                        }
+                        if (p.insidePhoto) {
+                            insidePhotoBase64 = p.insidePhoto;
+                            document.getElementById('insidePhotoPreview').style.backgroundImage = `url('${p.insidePhoto}')`;
+                            document.getElementById('insidePhotoPreview').innerHTML = '';
+                        }
+                    }
+                } catch(e) { console.error("Edit load failed", e); }
+            } else {
+                document.getElementById('dakoId').value = Math.random().toString(16).substring(2, 10);
+            }
+        });
+
+        function getLocation() {
+            const latlongInput = document.getElementById('latlong');
+            
+            latlongInput.value = "Locating...";
+            
+            if (navigator.geolocation) {
+                navigator.geolocation.getCurrentPosition(
+                    (position) => {
+                        const lat = position.coords.latitude;
+                        const lon = position.coords.longitude;
+                        latlongInput.value = lat.toFixed(6) + ", " + lon.toFixed(6);
+                        
+                        // Update Map
+                        const newLatLng = new L.LatLng(lat, lon);
+                        map.setView(newLatLng, 15);
+                        
+                        if (marker) {
+                            marker.setLatLng(newLatLng);
+                        } else {
+                            marker = L.marker(newLatLng).addTo(map);
+                        }
+                    },
+                    (error) => {
+                        latlongInput.value = "Error: " + error.message;
+                        alert("Could not get location. Note: Geolocation requires HTTPS or localhost.");
+                    }
+                );
+            } else {
+                latlongInput.value = "Geolocation not supported";
+            }
+        }
+
+        async function savePlace() {
+            const latlong = document.getElementById('latlong').value.split(',');
+            const lat = latlong.length === 2 ? parseFloat(latlong[0].trim()) : null;
+            const lon = latlong.length === 2 ? parseFloat(latlong[1].trim()) : null;
+
+            const payload = {
+                dakoId: document.getElementById('dakoId').value,
+                venue: document.getElementById('venue').value,
+                lat: lat,
+                lon: lon,
+                country: document.getElementById('country').value,
+                province: document.getElementById('province').value,
+                city: document.getElementById('city').value,
+                barangay: document.getElementById('barangay').value,
+                street: document.getElementById('street').value,
+                outsidePhoto: outsidePhotoBase64,
+                insidePhoto: insidePhotoBase64,
+                numericValue: parseInt(document.getElementById('numericValue').value) || 0
+            };
+
+            const url = isEditing ? '/api/places/' + editId : '/api/places';
+            const method = isEditing ? 'PUT' : 'POST';
+
+            try {
+                const response = await fetch(url, {
+                    method: method,
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+                
+                if (response.ok) {
+                    window.location.href = 'place.html';
+                } else {
+                    const err = await response.json();
+                    alert("Error saving: " + err.error);
+                }
+            } catch(e) {
+                alert("Failed to connect to server: " + e.message);
+            }
+        }
+    </script>
+
+<script>
+  if ('serviceWorker' in navigator) {
+    window.addEventListener('load', () => {
+      navigator.serviceWorker.register('sw.js').then(registration => {
+        console.log('SW registered');
+      }).catch(registrationError => {
+        console.log('SW registration failed');
+      });
+    });
+  }
+</script>
+</body>
+</html>

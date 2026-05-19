@@ -1,0 +1,30 @@
+Viewed overview.txt:1-193
+
+Here is a summary of our last conversation, which focused on **Enhancing EPP Relational Data and Backend Functionality**:
+
+**1. Navigation & UI Refinements**
+- We started by swapping the positions of the "Event" and "Place" buttons on your bottom navigation bar so that "Place" comes first.
+
+**2. Integrating Maps & Location**
+- For the Place form, we replaced the static map placeholder with a real, interactive **Leaflet Map**. 
+- We added functionality allowing you to either auto-locate using your device's GPS or click anywhere on the map to automatically populate the exact Latitude and Longitude.
+
+**3. Setting up a Real Database & Backend Server**
+- You asked where the data was being saved, and we transitioned the app from a visual UI prototype to a fully functional application.
+- We set up a **Node.js/Express server** (`server.js`) connected to a local **SQLite database**.
+- We updated the **Place**, **Event**, and **Person** pages to dynamically save data to and fetch data from this database instead of relying on hardcoded HTML.
+
+**4. Enabling Photo Uploads**
+- We removed the old `Natatag` and `Idno` fields.
+- We enabled real image uploads for Outside/Inside photos in Places, Start/End photos in Events, and Profile photos in Persons by converting images to Base64 strings and storing them in the SQLite database.
+
+**5. Edit Functionality & Relational Data**
+- We made the pencil (edit) icons functional across all details views. Clicking them now opens the form pre-filled with the existing database data.
+- We linked **Events** and **Places** relationally. The Place field on an Event is now a dropdown of your saved Venues. Selecting one secretly saves its `DakoId` to the event, and we updated the list view to fetch and display the concatenated Venue Name and Start Time in descending order.
+- We ran a database migration to properly set `DakoId`, `sessionId`, and `personId` as the strict Primary Keys for their respective tables, and added logic to auto-generate unique 8-character hex IDs for all new records.
+- We increased the server's payload limit to 50MB to fix an error caused by large photo sizes.
+
+**6. Doktrina & Attendance Tracking**
+- We added "Doktrina" as a selectable Status in the Person form.
+- We created a dedicated `doktrina.html` page that automatically lists only the persons with the "Doktrina" status.
+- Finally, we built an **Attendance Tracking system**. We added an `attendance` table to the database. Clicking the 1st icon next to a person on the Doktrina list now opens a sleek modal dropdown of your saved Events, allowing you to seamlessly mark their attendance for a specific session. Clicking the 2nd icon takes you to a new page showing that person's complete attendance history.

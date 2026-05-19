@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>EPP App UI - Person Attendance</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:ital,wght@0,400;0,500;0,600;0,700;1,600&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="styles.css">
+
+    <script src="localforage.min.js"></script>
+    <script src="sql-wasm.js"></script>
+    <script src="db.js"></script>
+    <script src="fetch-interceptor.js"></script>
+    <link rel="manifest" href="manifest.json">
+</head>
+<body>
+    <div class="app-container">
+        <!-- Top App Bar -->
+        <header class="app-header">
+            <div class="header-left">
+                <i class="fa-solid fa-arrow-left menu-icon" onclick="window.history.back()"></i>
+                <div class="app-icon"><i class="fa-solid fa-calculator"></i></div>
+                <h1 class="page-title">Attendance List</h1>
+            </div>
+        </header>
+
+        <main id="attendance-list" class="list-container">
+            <div style="padding: 20px; text-align: center; color: var(--text-muted);">Loading attendance records...</div>
+        </main>
+    </div>
+
+    <script>
+        async function loadAttendance() {
+            const container = document.getElementById('attendance-list');
+            const urlParams = new URLSearchParams(window.location.search);
+            const personId = urlParams.get('id');
+
+            if (!personId) {
+                container.innerHTML = '<div style="padding: 20px; text-align: center; color: red;">No Person ID provided.</div>';
+                return;
+            }
+
+            try {
+                const response = await fetch('/api/attendance/person/' + personId);
+                if (!response.ok) throw new Error('Network response was not ok');
+                const data = await response.json();
+                
+                container.innerHTML = '';
+                
+                if (data.data.length === 0) {
+                    container.innerHTML = '<div style="padding: 20px; text-align: center; color: var(--text-muted);">No attendance records found for this person.</div>';
+                    return;
+                }
+                
+                data.data.forEach(att => {
+                    const div = document.createElement('div');
+                    div.className = 'list-item';
+                    
+                    const titleStr = `${att.venue || att.eventPlace || 'Unknown Event'} - ${att.startTime || 'No Time'}`;
+                    
+                    div.innerHTML = `
+                        <div class="item-content" style="padding-left: 0;">
+                            <div class="item-title-row">
+                                <span class="item-title" style="white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 250px;">${att.topic || 'No Topic'}</span>
+                                <span class="item-tag" style="background-color: var(--primary-color);">Attended</span>
+                            </div>
+                            <div class="item-subtitle-row" style="margin-top: 6px;">
+                                <i class="fa-solid fa-clock subtitle-icon"></i>
+                                <span class="item-subtitle">${titleStr}</span>
+                            </div>
+                            <div class="item-subtitle-row" style="margin-top: 4px;">
+                                <i class="fa-solid fa-fingerprint subtitle-icon"></i>
+                                <span class="item-subtitle">Session ID: ${att.sessionId}</span>
+                            </div>
+                        </div>
+                    `;
+                    container.appendChild(div);
+                });
+            } catch (error) {
+                console.error("Failed to load attendance", error);
+                container.innerHTML = '<div style="padding: 20px; text-align: center; color: red;">Failed to load data</div>';
+            }
+        }
+        
+        loadAttendance();
+    </script>
+
+<script>
+  if ('serviceWorker' in navigator) {
+    window.addEventListener('load', () => {
+      navigator.serviceWorker.register('sw.js').then(registration => {
+        console.log('SW registered');
+      }).catch(registrationError => {
+        console.log('SW registration failed');
+      });
+    });
+  }
+</script>
+</body>
+</html>

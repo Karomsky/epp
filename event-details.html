@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>EPP App UI - Event Details</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:ital,wght@0,400;0,500;0,600;0,700;1,600&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="styles.css">
+
+    <script src="localforage.min.js"></script>
+    <script src="sql-wasm.js"></script>
+    <script src="db.js"></script>
+    <script src="fetch-interceptor.js"></script>
+    <link rel="manifest" href="manifest.json">
+</head>
+<body>
+    <div class="app-container">
+        <!-- Top App Bar -->
+        <header class="app-header">
+            <div class="header-left">
+                <i class="fa-solid fa-arrow-left menu-icon" onclick="window.location.href='index.html'"></i>
+                <div class="app-icon"><i class="fa-solid fa-calculator"></i></div>
+                <h1 class="page-title">Details</h1>
+            </div>
+            <div class="header-right">
+                <div class="sync-icon-wrapper">
+                    <i class="fa-solid fa-rotate-right sync-icon"></i>
+                    <span class="badge">66</span>
+                </div>
+            </div>
+        </header>
+
+        <!-- Main Content -->
+        <main class="list-container" id="details-view">
+            <div style="padding: 20px; text-align: center; color: var(--text-muted);">Loading details...</div>
+        </main>
+
+        <!-- Floating Action Button -->
+        <button class="fab fab-edit" onclick="const urlParams = new URLSearchParams(window.location.search); if(urlParams.get('id')) window.location.href='event-form.html?id=' + urlParams.get('id');">
+            <i class="fa-solid fa-pen-to-square"></i>
+        </button>
+
+        <!-- Bottom Navigation -->
+        <nav class="bottom-nav">
+            <a href="place.html" class="nav-item">
+                <i class="fa-solid fa-location-dot nav-icon"></i>
+                <span class="nav-label">Place</span>
+            </a>
+            <a href="index.html" class="nav-item active">
+                <i class="fa-regular fa-calendar-days nav-icon"></i>
+                <span class="nav-label">Event</span>
+            </a>
+            <a href="person.html" class="nav-item">
+                <i class="fa-solid fa-user-plus nav-icon"></i>
+                <span class="nav-label">Person</span>
+            </a>
+            <a href="doktrina.html" class="nav-item">
+                <i class="fa-solid fa-hands-praying nav-icon"></i>
+                <span class="nav-label">Doktrina</span>
+            </a>
+
+        </nav>
+    </div>
+    <script>
+        document.addEventListener('DOMContentLoaded', async () => {
+            const urlParams = new URLSearchParams(window.location.search);
+            const eventId = urlParams.get('id');
+            const container = document.getElementById('details-view');
+
+            if (!eventId) {
+                container.innerHTML = '<div style="padding: 20px; text-align: center; color: red;">No Event ID provided in URL. Please click an item from the main list.</div>';
+                return;
+            }
+
+            try {
+                const response = await fetch('/api/events/' + eventId);
+                if (!response.ok) throw new Error('Failed to fetch data');
+                const result = await response.json();
+                const ev = result.data;
+                
+                let startPhotoHtml = ev.startPhoto ? `<div class="detail-image" style="background-image: url('${ev.startPhoto}'); background-size: cover; background-position: center; height: 200px; border-radius: 8px;"></div>` : `<div class="detail-image" style="background-color: #333; height: 100px; display: flex; align-items: center; justify-content: center; color: #888;">[No Start Photo]</div>`;
+                
+                let endPhotoHtml = ev.endPhoto ? `<div class="detail-image" style="background-image: url('${ev.endPhoto}'); background-size: cover; background-position: center; height: 200px; border-radius: 8px;"></div>` : `<div class="detail-image" style="background-color: #333; height: 100px; display: flex; align-items: center; justify-content: center; color: #888;">[No End Photo]</div>`;
+
+                container.innerHTML = `
+                    <div class="details-container">
+                        <div class="detail-item">
+                            <div class="detail-label">SessionID</div>
+                            <div class="detail-value">${ev.sessionId || ''}</div>
+                        </div>
+                        <div class="detail-item">
+                            <div class="detail-label">Start Time</div>
+                            <div class="detail-value">${ev.startTime || ''}</div>
+                        </div>
+                        <div class="detail-item">
+                            <div class="detail-label">Activities</div>
+                            <div class="detail-value">${ev.activities || ''}</div>
+                        </div>
+                        <div class="detail-item">
+                            <div class="detail-label">Place</div>
+                            <div class="detail-value">
+                                <select id="place-select" data-current-place="${ev.place || ''}" class="form-input" style="padding: 4px 8px; font-size: 16px; width: 100%; border: 1px solid var(--border-color); background: transparent; color: var(--text-main);" onchange="updateEventPlace('${eventId}', this.value)">
+                                    <option value="" disabled>Select Place</option>
+                                </select>
+                            </div>
+                        </div>
+                        <div class="detail-item">
+                            <div class="detail-label">Topic</div>
+                            <div class="detail-value-with-icon">
+                                <i class="fa-solid fa-chalkboard-user" style="color: var(--accent); font-size: 24px;"></i>
+                                <div class="detail-value italic-accent">${ev.topic || 'No topic'}</div>
+                            </div>
+                        </div>
+                        <div class="detail-item">
+                            <div class="detail-label">StartPhoto</div>
+                            ${startPhotoHtml}
+                        </div>
+                        <div class="detail-item">
+                            <div class="detail-label">EndPhoto</div>
+                            ${endPhotoHtml}
+                        </div>
+                        <div class="detail-item">
+                            <div class="detail-label">Notes</div>
+                            <div class="detail-value">${ev.notes || ''}</div>
+                        </div>
+                        <div class="detail-item">
+                            <div class="detail-label">Week No.</div>
+                            <div class="detail-value">${ev.weekNo || ''}</div>
+                        </div>
+                    </div>
+                `;
+
+            } catch (error) {
+                console.error(error);
+                container.innerHTML = '<div style="padding: 20px; text-align: center; color: red;">Error loading details. Make sure the server is running.</div>';
+            }
+
+            // Fetch places for the select
+            try {
+                const placesRes = await fetch('/api/places');
+                if (placesRes.ok) {
+                    const result = await placesRes.json();
+                    const select = document.getElementById('place-select');
+                    if (select) {
+                        result.data.forEach(place => {
+                            if (place.venue) {
+                                const option = document.createElement('option');
+                                option.value = place.dakoId || place.venue;
+                                option.textContent = place.venue;
+                                option.style.color = '#333';
+                                select.appendChild(option);
+                            }
+                        });
+                        const currentPlace = select.getAttribute('data-current-place');
+                        if (currentPlace) {
+                            select.value = currentPlace;
+                        }
+                    }
+                }
+            } catch (err) {
+                console.error("Could not load places", err);
+            }
+        });
+
+        async function updateEventPlace(id, newPlace) {
+            try {
+                const response = await fetch('/api/events/' + id + '/place', {
+                    method: 'PUT',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ place: newPlace })
+                });
+                if (!response.ok) {
+                    alert("Failed to update place.");
+                } else {
+                    console.log("Place updated successfully!");
+                }
+            } catch(e) {
+                console.error(e);
+            }
+        }
+    </script>
+
+<script>
+  if ('serviceWorker' in navigator) {
+    window.addEventListener('load', () => {
+      navigator.serviceWorker.register('sw.js').then(registration => {
+        console.log('SW registered');
+      }).catch(registrationError => {
+        console.log('SW registration failed');
+      });
+    });
+  }
+</script>
+</body>
+</html>

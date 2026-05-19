@@ -1,0 +1,7 @@
+   IPv4 Address. . . . . . . . . . . : 192.168.254.106
+   Subnet Mask . . . . . . . . . . . : 255.255.255.0
+
+https://rare-pandas-melt.loca.lt
+
+My goal is to run this app in my phone.  Give a plan.  What steps are needed?
+

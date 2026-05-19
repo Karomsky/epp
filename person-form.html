@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>EPP App UI - Add Person</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:ital,wght@0,400;0,500;0,600;0,700;1,600&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="styles.css">
+
+    <script src="localforage.min.js"></script>
+    <script src="sql-wasm.js"></script>
+    <script src="db.js"></script>
+    <script src="fetch-interceptor.js"></script>
+    <link rel="manifest" href="manifest.json">
+</head>
+<body>
+    <div class="app-container">
+        <!-- Top App Bar -->
+        <header class="app-header">
+            <div class="header-left">
+                <i class="fa-solid fa-arrow-left menu-icon" onclick="window.location.href='person.html'"></i>
+                <div class="app-icon"><i class="fa-solid fa-calculator"></i></div>
+                <h1 class="page-title">MyPurok Form</h1>
+            </div>
+        </header>
+
+        <!-- Main Content (Form) -->
+        <main class="form-container">
+            
+            <div class="form-group">
+                <label class="form-label">ID<span class="required">*</span></label>
+                <div class="form-input-container">
+                    <input type="text" id="personId" class="form-input" value="5c9e51ac">
+                </div>
+            </div>
+
+            <div class="form-group">
+                <label class="form-label">Name</label>
+                <div class="form-input-container">
+                    <input type="text" id="name" class="form-input" placeholder="Enter Name">
+                </div>
+            </div>
+
+            <div class="form-group">
+                <label class="form-label">CFO</label>
+                <div class="form-input-container">
+                    <select id="cfo" class="form-input" style="appearance: none; background-color: transparent; border: none; width: 100%; color: var(--text-main);">
+                        <option value="" disabled selected style="color: #333;">Select CFO</option>
+                        <option value="KADIWA" style="color: #333;">KADIWA</option>
+                        <option value="BINHI" style="color: #333;">BINHI</option>
+                        <option value="BUKLOD" style="color: #333;">BUKLOD</option>
+                    </select>
+                    <i class="fa-solid fa-caret-down form-input-icon"></i>
+                </div>
+            </div>
+
+            <div class="form-group">
+                <label class="form-label">Group</label>
+                <div class="form-number-input">
+                    <input type="text" id="groupId" value="1">
+                    <div class="form-number-actions">
+                        <i class="fa-solid fa-minus" style="color: #aaa;"></i>
+                        <i class="fa-solid fa-plus" style="color: #aaa;"></i>
+                    </div>
+                </div>
+            </div>
+
+            <div class="form-group">
+                <label class="form-label">Gender</label>
+                <div class="form-button-group" id="genderGroup">
+                    <button class="form-button active" onclick="setGender('Male')" id="btn-gender-Male">Male</button>
+                    <button class="form-button" onclick="setGender('Female')" id="btn-gender-Female">Female</button>
+                </div>
+            </div>
+
+            <div class="form-group">
+                <label class="form-label">FamilyHead</label>
+                <div class="form-button-group" id="familyHeadGroup">
+                    <button class="form-button active" onclick="setFamilyHead('No')" id="btn-familyHead-No">No</button>
+                    <button class="form-button" onclick="setFamilyHead('Yes')" id="btn-familyHead-Yes">Yes</button>
+                </div>
+            </div>
+
+            <div class="form-group">
+                <label class="form-label">Status</label>
+                <div class="form-input-container">
+                    <select id="status" class="form-input" style="appearance: none; background-color: transparent; border: none; width: 100%; color: var(--text-main);">
+                        <option value="" disabled selected style="color: #333;">Select Status</option>
+                        <option value="Active" style="color: #333;">Active</option>
+                        <option value="Inactive" style="color: #333;">Inactive</option>
+                        <option value="Doktrina" style="color: #333;">Doktrina</option>
+                    </select>
+                    <i class="fa-solid fa-caret-down form-input-icon"></i>
+                </div>
+            </div>
+
+            <div class="form-group">
+                <label class="form-label">PhotoId</label>
+                <label class="form-photo-box" for="photoIdInput" id="photoIdPreview" style="cursor:pointer; background-size: cover; background-position: center;">
+                    <i class="fa-solid fa-camera"></i>
+                </label>
+                <input type="file" id="photoIdInput" accept="image/*" style="display:none;" onchange="handlePhotoUpload(event, 'photoIdPreview')">
+            </div>
+
+        </main>
+
+        <!-- Bottom Action Bar -->
+        <div class="bottom-action-bar">
+            <button class="action-btn cancel" onclick="window.location.href='person.html'">Cancel</button>
+            <button class="action-btn save" onclick="savePerson()">Save</button>
+        </div>
+    </div>
+
+    <script>
+        let genderValue = 'Male';
+        let familyHeadValue = 'No';
+        let photoIdBase64 = null;
+        let isEditing = false;
+        let editId = null;
+
+        document.addEventListener('DOMContentLoaded', async () => {
+            const urlParams = new URLSearchParams(window.location.search);
+            const id = urlParams.get('id');
+            if (id) {
+                isEditing = true;
+                editId = id;
+                document.querySelector('.page-title').innerText = 'Edit Person';
+                try {
+                    const response = await fetch('/api/persons/' + id);
+                    if (response.ok) {
+                        const result = await response.json();
+                        const p = result.data;
+                        document.getElementById('personId').value = p.personId || '';
+                        document.getElementById('name').value = p.name || '';
+                        document.getElementById('cfo').value = p.cfo || '';
+                        document.getElementById('groupId').value = p.groupId || '1';
+                        document.getElementById('status').value = p.status || '';
+                        setGender(p.gender || 'Male');
+                        setFamilyHead(p.familyHead || 'No');
+                        
+                        if (p.photoId) {
+                            photoIdBase64 = p.photoId;
+                            document.getElementById('photoIdPreview').style.backgroundImage = `url('${p.photoId}')`;
+                            document.getElementById('photoIdPreview').innerHTML = '';
+                        }
+                    }
+                } catch(e) {
+                    console.error("Failed to load for edit", e);
+                }
+            } else {
+                document.getElementById('personId').value = Math.random().toString(16).substring(2, 10);
+            }
+        });
+
+        function setGender(val) {
+            genderValue = val;
+            document.getElementById('btn-gender-Male').classList.remove('active');
+            document.getElementById('btn-gender-Female').classList.remove('active');
+            document.getElementById('btn-gender-' + val).classList.add('active');
+        }
+
+        function setFamilyHead(val) {
+            familyHeadValue = val;
+            document.getElementById('btn-familyHead-No').classList.remove('active');
+            document.getElementById('btn-familyHead-Yes').classList.remove('active');
+            document.getElementById('btn-familyHead-' + val).classList.add('active');
+        }
+
+        function handlePhotoUpload(event, previewId) {
+            const file = event.target.files[0];
+            if (file) {
+                const reader = new FileReader();
+                reader.onload = function(e) {
+                    const base64 = e.target.result;
+                    document.getElementById(previewId).style.backgroundImage = `url('${base64}')`;
+                    document.getElementById(previewId).innerHTML = ''; // remove camera icon
+                    photoIdBase64 = base64;
+                };
+                reader.readAsDataURL(file);
+            }
+        }
+
+        async function savePerson() {
+            const payload = {
+                personId: document.getElementById('personId').value,
+                name: document.getElementById('name').value,
+                cfo: document.getElementById('cfo').value,
+                groupId: parseInt(document.getElementById('groupId').value) || 0,
+                gender: genderValue,
+                familyHead: familyHeadValue,
+                status: document.getElementById('status').value,
+                photoId: photoIdBase64
+            };
+
+            const url = isEditing ? '/api/persons/' + editId : '/api/persons';
+            const method = isEditing ? 'PUT' : 'POST';
+
+            try {
+                const response = await fetch(url, {
+                    method: method,
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+                
+                if (response.ok) {
+                    window.location.href = 'person.html';
+                } else {
+                    const err = await response.json();
+                    alert("Error saving: " + err.error);
+                }
+            } catch(e) {
+                alert("Failed to connect to server: " + e.message);
+            }
+        }
+    </script>
+
+<script>
+  if ('serviceWorker' in navigator) {
+    window.addEventListener('load', () => {
+      navigator.serviceWorker.register('sw.js').then(registration => {
+        console.log('SW registered');
+      }).catch(registrationError => {
+        console.log('SW registration failed');
+      });
+    });
+  }
+</script>
+</body>
+</html>
